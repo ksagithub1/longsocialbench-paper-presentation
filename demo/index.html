@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thread Lab</title>
+  <meta name="description" content="Interactive companion to LongSocialBench (EMNLP 2026): see why long-context LLMs struggle to read reply trees, answer benchmark-style questions, and test retrieval on a real thread structure.">
+  <link rel="stylesheet" href="style.css">
+  <script>
+    // Apply the saved theme / text size before first paint (storage may be unavailable).
+    try {
+      var t = localStorage.getItem("tl-theme"); if (t) document.documentElement.dataset.theme = t;
+      if (localStorage.getItem("tl-big") === "1") document.documentElement.classList.add("big");
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <header class="top">
+    <div>
+      <p class="kicker">LongSocialBench · Liu, Khaziev, Hakkani-Tür &amp; Abdelzaher · EMNLP 2026</p>
+      <h1>Thread Lab</h1>
+      <p class="subtitle">Long-context LLMs can fit an entire discussion in their context window. Can they read it as a conversation?</p>
+    </div>
+    <div class="tools">
+      <button class="btn" id="shareBtn" type="button" title="Show a link and QR code for this page">Share link</button>
+      <button class="btn" id="bigBtn" type="button" aria-pressed="false" title="Larger text for projectors">A+</button>
+      <button class="btn" id="themeBtn" type="button" title="Switch light / dark">Theme</button>
+    </div>
+  </header>
+
+  <nav class="steps" aria-label="Demo steps">
+    <div class="steps-inner" role="tablist">
+      <button class="step" role="tab" data-step="see" aria-controls="p-see"><span class="n">1</span>See it</button>
+      <button class="step" role="tab" data-step="answer" aria-controls="p-answer"><span class="n">2</span>Answer it</button>
+      <button class="step" role="tab" data-step="retrieve" aria-controls="p-retrieve"><span class="n">3</span>Retrieve it</button>
+      <button class="step" role="tab" data-step="judge" aria-controls="p-judge"><span class="n">4</span>Find vs. judge</button>
+      <button class="step" role="tab" data-step="numbers" aria-controls="p-numbers"><span class="n">5</span>The numbers</button>
+    </div>
+  </nav>
+
+  <main>
+    <!-- ======================================================= 1. SEE IT -->
+    <section class="panel" id="p-see" role="tabpanel" aria-labelledby="see-h">
+      <h2 id="see-h">1 · The model never sees the tree</h2>
+      <p class="idea">People see a tree. The model sees one long list.</p>
+      <p class="try"><span>Try</span>Switch to <b>Transcript</b>, then tap any comment to find its parent.</p>
+      <details class="more"><summary>Why this matters</summary>
+        <p>LongSocialBench gives the model each thread as text with reply links ("reply to #27"), so the structure is technically there. But the model has to rebuild the tree by matching ids across thousands of tokens. Replies often land far from the comment they answer.</p></details>
+
+      <div class="tiles" id="seeTiles"></div>
+
+      <div class="controls">
+        <div class="control">
+          <span class="clab">View</span>
+          <div class="seg" id="seeView" role="group" aria-label="Thread view">
+            <button type="button" data-v="tree">Tree</button>
+            <button type="button" data-v="time">Transcript · time order</button>
+            <button type="button" data-v="dfs">Transcript · depth-first</button>
+          </div>
+        </div>
+        <div class="control">
+          <label class="clab" for="seeHl">Highlight</label>
+          <select id="seeHl">
+            <option value="">Nothing</option>
+            <option value="chain">The longest reply chain (10 turns)</option>
+            <option value="op">Everything OP wrote</option>
+            <option value="zone">Direct replies to #3 (the "laptop-free zone" idea)</option>
+          </select>
+        </div>
+      </div>
+      <div class="infobar" id="seeInfo" aria-live="polite"></div>
+      <div class="legend" id="seeLegend"></div>
+      <div class="viewport" id="seeThread"></div>
+      <div class="pager"><span></span><button class="btn primary" data-go="answer" type="button">Next: answer like a model →</button></div>
+    </section>
+
+    <!-- ===================================================== 2. ANSWER IT -->
+    <section class="panel" id="p-answer" role="tabpanel" aria-labelledby="answer-h" hidden>
+      <h2 id="answer-h">2 · Answer like a model</h2>
+      <p class="idea">Four questions written like the benchmark's. Each wrong answer is a mistake models really make.</p>
+      <p class="try"><span>Try</span>Pick a question and answer it from the transcript.</p>
+      <details class="more"><summary>Why this matters</summary>
+        <p>Each question tests one of the paper's six capability surfaces. The question describes where to look in words only, and every wrong option is a plausible misreading: the wrong part of the thread, the wrong boundary, a keyword match, or the right comments judged by the wrong rule.</p></details>
+      <div class="chips" id="qChips" role="group" aria-label="Questions"></div>
+      <div class="split">
+        <div class="sticky-col">
+          <div class="card" id="qCard"></div>
+          <p class="score" id="qScore"></p>
+        </div>
+        <div>
+          <div class="controls">
+            <div class="control">
+              <span class="clab">Read the thread as</span>
+              <div class="seg" id="qView" role="group" aria-label="Thread view">
+                <button type="button" data-v="time">Transcript (what the model sees)</button>
+                <button type="button" data-v="tree">Tree</button>
+              </div>
+            </div>
+          </div>
+          <div class="viewport" id="qThread"></div>
+        </div>
+      </div>
+      <div class="pager"><button class="btn" data-go="see" type="button">← Back</button><button class="btn primary" data-go="retrieve" type="button">Next: try retrieval →</button></div>
+    </section>
+
+    <!-- =================================================== 3. RETRIEVE IT -->
+    <section class="panel" id="p-retrieve" role="tabpanel" aria-labelledby="retrieve-h" hidden>
+      <h2 id="retrieve-h">3 · Can search find the evidence?</h2>
+      <p class="idea">RAG sends the model only the top <em>k</em> matching comments. How much of the evidence survives?</p>
+      <p class="try"><span>Try</span>Drag <b>k</b>. Then switch questions or retrievers.</p>
+      <details class="more"><summary>Why this matters</summary>
+        <p>This runs real BM25, the paper's word-matching retriever, in your browser, with the question as the search query. In the paper, every retrieval method scored below simply giving the model the whole thread.</p></details>
+      <div class="chips" id="rChips" role="group" aria-label="Questions"></div>
+      <div class="controls">
+        <div class="control">
+          <span class="clab">Retriever</span>
+          <div class="seg" id="rMethod" role="group" aria-label="Retriever">
+            <button type="button" data-m="full">Full context</button>
+            <button type="button" data-m="bm25">BM25 top-k</button>
+            <button type="button" data-m="subtree">Largest subtrees</button>
+            <button type="button" data-m="gold">Gold scope (oracle)</button>
+          </div>
+        </div>
+        <div class="control" id="rKwrap">
+          <label class="clab" for="rK">k = <b id="rKval">5</b></label>
+          <input type="range" id="rK" min="1" max="41" value="5">
+        </div>
+      </div>
+      <p class="note" id="rStem" style="margin:0 0 12px;color:var(--ink-2);font-size:.88rem"></p>
+      <div class="tiles" id="rTiles"></div>
+      <div class="split even">
+        <div>
+          <div class="card">
+            <h3>The whole thread, in posting order</h3>
+            <div class="legend" style="margin-top:6px">
+              <span class="k"><span class="sw ret"></span>retrieved (passed to the model)</span>
+              <span class="k"><span class="sw ev"></span>gold evidence (needed to answer)</span>
+            </div>
+            <div class="map" id="rMap"></div>
+            <div class="callout" id="rCallout"></div>
+          </div>
+          <div class="card" id="rPaper"></div>
+        </div>
+        <div class="card">
+          <h3>What the model actually receives</h3>
+          <p class="note">In thread order. Replies whose parent was left out are flagged.</p>
+          <div class="viewport short" id="rList" style="margin-top:10px"></div>
+        </div>
+      </div>
+      <div class="pager"><button class="btn" data-go="answer" type="button">← Back</button><button class="btn primary" data-go="judge" type="button">Next: find vs. judge →</button></div>
+    </section>
+
+    <!-- ================================================ 4. FIND VS. JUDGE -->
+    <section class="panel" id="p-judge" role="tabpanel" aria-labelledby="judge-h" hidden>
+      <h2 id="judge-h">4 · Finding it isn't enough</h2>
+      <p class="idea">You're told exactly which replies matter. Can you still label them right?</p>
+      <p class="try"><span>Try</span>Label all 8 replies, then press <b>Check</b>.</p>
+      <details class="more"><summary>Why this matters</summary>
+        <p>The paper splits failures into two stages: <b>finding</b> the right part of the thread, and <b>judging</b> each comment in it. Here the finding is done for you. If people still disagree, the problem is judging, which is where most of the best model's errors come from.</p></details>
+      <div class="split">
+        <div>
+          <div class="card">
+            <h3 id="jTitle"></h3>
+            <p class="note" id="jCriterion"></p>
+            <div id="jItems" style="margin-top:12px"></div>
+            <div class="tally" id="jTally" aria-live="polite"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn primary" id="jCheck" type="button">Check</button>
+              <button class="btn" id="jReset" type="button">Reset</button>
+            </div>
+            <div id="jResult" aria-live="polite"></div>
+          </div>
+        </div>
+        <div class="sticky-col">
+          <div class="card" id="oracleCard"></div>
+          <details class="card more-card">
+            <summary>More from the paper</summary>
+            <div id="auditCard" style="margin-top:12px"></div>
+            <div id="tierCard" style="margin-top:20px"></div>
+          </details>
+        </div>
+      </div>
+      <div class="pager"><button class="btn" data-go="retrieve" type="button">← Back</button><button class="btn primary" data-go="numbers" type="button">Next: the numbers →</button></div>
+    </section>
+
+    <!-- =================================================== 5. THE NUMBERS -->
+    <section class="panel" id="p-numbers" role="tabpanel" aria-labelledby="numbers-h" hidden>
+      <h2 id="numbers-h">5 · What the paper found</h2>
+      <p class="idea">18 models, 1,462 questions, and a clear gap to humans.</p>
+      <p class="try"><span>Try</span>Pick a model. Hover over a bar for its exact value.</p>
+      <details class="more"><summary>About these numbers</summary>
+        <p>All values are copied from the paper's tables (noted on each chart): 18 models, 29 settings, and 94 complete threads with a median of about 73K tokens. Every chart also has a table view.</p></details>
+      <div class="controls">
+        <div class="control">
+          <label class="clab" for="nModel">Model</label>
+          <select id="nModel"></select>
+        </div>
+      </div>
+      <div class="split even">
+        <div class="card" id="capCard"></div>
+        <div class="card" id="famCard"></div>
+      </div>
+      <div class="split even" style="margin-top:14px">
+        <div class="card" id="liftCard"></div>
+        <div class="card">
+          <h3>Takeaways</h3>
+          <ul class="takeaways">
+            <li><b>The wider the question, the worse.</b> 59.8% on one comment (C1), 38.6% across branches (C6).</li>
+            <li><b>Thinking harder is hit or miss.</b> Across models, reasoning prompts range from +7.6 to −8.7 pp.</li>
+            <li><b>Search hurts.</b> Every retrieval method scores below giving the whole thread.</li>
+            <li><b>Judging is the bigger gap.</b> Gold scope adds about 11 pp; Opus 4.7 needs gold labels too to reach 98.6%.</li>
+            <li><b>Not just length or memory.</b> Length barely matters (ρ = −0.18), and old threads aren't easier.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="pager"><button class="btn" data-go="judge" type="button">← Back</button><span></span></div>
+    </section>
+  </main>
+
+  <footer>
+    <p><b>Paper:</b> Xinyi Liu, Rinat Khaziev, Dilek Hakkani-Tür, Tarek F. Abdelzaher. 2026. <a href="https://aclanthology.org/2026.emnlp-main.896/">LongSocialBench: Do Long-Context LLMs Understand Online Discussion Threads?</a> In <i>Proceedings of EMNLP 2026</i>, pp. 20638–20660.</p>
+    <p>The thread used in steps 1–4 is an <b>original synthetic episode</b> written for this demo in the benchmark's format. It is not a benchmark item. All model results are from the paper. BM25 and the subtree retriever run live in your browser (see <code>threadlib.js</code>). Everything works offline.</p>
+  </footer>
+
+  <dialog id="shareDlg" aria-labelledby="shareH">
+    <h3 id="shareH" style="margin:0">Open this demo on your phone</h3>
+    <div id="qr"></div>
+    <p class="url" id="shareUrl"></p>
+    <form method="dialog" style="text-align:right"><button class="btn">Close</button></form>
+  </dialog>
+
+  <script src="data/thread.js"></script>
+  <script src="data/results.js"></script>
+  <script src="threadlib.js"></script>
+  <script src="app.js"></script>
+  <!-- Optional: QR code for the share dialog. If this CDN is unreachable the dialog still shows the URL. -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+</body>
+</html>
