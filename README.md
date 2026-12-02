@@ -57,6 +57,8 @@ A 4-round game, about 5 minutes. [Play it here](https://ksagithub1.github.io/lon
 3. **🔎 Beat the search.** Pick 3 messages to send to the AI, then compare with live keyword search (BM25).
 4. **⚖️ Judge it.** You're told where to look; sort each reply as for, against, or off topic.
 
+The final **You vs. AI** page puts each player's own answers next to how Claude Opus 4.7, GPT-5, Gemini 2.5 Pro and the average AI score on the same skill in the paper (Tables 3, 13, 15 and 18). It shows only that player's results; nothing is sent anywhere.
+
 The thread is an **original synthetic one** in the benchmark's format, not a benchmark item. Model results come from the paper. The presenter guide is in [`demo/DEMO_GUIDE.md`](demo/DEMO_GUIDE.md).
 
 To reproduce round 3's keyword-search picks from a terminal (standard library only), run:
