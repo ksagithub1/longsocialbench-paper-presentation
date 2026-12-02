@@ -173,27 +173,38 @@ def evidence_recall(retrieved: list[int], evidence: list[int]) -> float:
 # -------------------------------------------------------------------- report
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[1])
-    ap.add_argument("--k", type=int, default=5, help="BM25 retrieval budget (default 5)")
+    ap.add_argument("--k", type=int, default=None, help="BM25 budget (default: the game's budget, 3)")
     args = ap.parse_args()
 
     thread = load_thread()
     comments = thread["comments"]
     idx = build_index(comments)
+    by_id = idx["by_id"]
     total = sum(approx_tokens(line) for _, line in serialize(comments))
-    print(f"{thread['title']}\n{len(comments)} comments, ~{total} tokens, max depth {max(idx['depth'].values())}\n")
+    print(f"{thread['title']}\n{len(comments)} messages, ~{total} tokens, max depth {max(idx['depth'].values())}\n")
 
+    # Round 1: how scattered is Leo and Sam's argument in the flat list?
+    chain = thread["untangle"]["chain"]
+    lines = [i for i, _ in serialize(comments, "time")]
+    pos = [lines.index(c) + 1 for c in chain]
+    print(f"Round 1 chain {chain}: lines {pos} of the flat list "
+          f"({pos[-1] - pos[0] + 1 - len(chain)} other messages in between)")
     for order in ("time", "dfs"):
         d = parent_distances(comments, order)
         avg = sum(x["lines_between"] for x in d) / len(d)
-        print(f"parent distance [{order:4}]  mean {avg:4.1f} lines, max {max(x['lines_between'] for x in d)} lines")
-    print()
+        print(f"  reply-to-parent gap [{order:4}]  mean {avg:4.1f} lines, max {max(x['lines_between'] for x in d)}")
 
-    print(f"{'question':10} {'capability':28} {'BM25 k=' + str(args.k):>10} {'subtree k=1':>12} {'subtree k=2':>12}")
-    for q in thread["questions"]:
-        bm = evidence_recall(retrieve_top_k(comments, q["stem"], args.k), q["evidence"])
-        s1 = evidence_recall(retrieve_subtrees(comments, 1), q["evidence"])
-        s2 = evidence_recall(retrieve_subtrees(comments, 2), q["evidence"])
-        print(f"{q['id']:10} {q['capability'] + ' ' + q['capabilityName']:28} {bm:10.0%} {s1:12.0%} {s2:12.0%}")
+    # Round 3: what does keyword search send?
+    s = thread["search"]
+    k = args.k or s["budget"]
+    picks = [i for i, _ in bm25_rank(comments, s["question"])[:k]]
+    reactions = [i for i in picks if by_id[i]["parent"] == s["about"]]
+    all_reactions = [c["id"] for c in comments if c["parent"] == s["about"]]
+    print(f"\nRound 3 query: {s['question']!r}")
+    print(f"  BM25 top-{k}: {picks} -> {len(reactions)} of {k} are reactions to #{s['about']}"
+          f" (recall {evidence_recall(picks, all_reactions):.0%} of {len(all_reactions)})")
+    for i in picks:
+        print(f"    #{i:<2} {by_id[i]['author']:6} {by_id[i]['text'][:70]}")
     print("\nPaper, Table 18 (mean evidence recall, 1,462 items): BM25 k=20 0.201 · E5 k=20 0.203 · "
           "BM25 k=50 0.308 · E5 k=50 0.310")
 

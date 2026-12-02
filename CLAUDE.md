@@ -4,83 +4,63 @@ Working notes for AI coding assistants (and teammates) on this repository.
 
 ## What this is
 
-A Gen AI course deliverable (Vanderbilt, "AI SOTA Paper Presentations"). Our team of two presents **LongSocialBench: Do Long-Context LLMs Understand Online Discussion Threads?** (Liu, Khaziev, Hakkani-Tür & Abdelzaher, EMNLP 2026, https://aclanthology.org/2026.emnlp-main.896/) in a 15-minute talk. The repo itself must stand alone as a learning resource.
+A Gen AI course deliverable (Vanderbilt, "AI SOTA Paper Presentations"). Our team of two presents **LongSocialBench: Do Long-Context LLMs Understand Online Discussion Threads?** (Liu, Khaziev, Hakkani-Tür & Abdelzaher, EMNLP 2026, https://aclanthology.org/2026.emnlp-main.896/) in a 15-minute talk. The repo must stand alone as a learning resource.
 
-- **This repo owner is responsible for the interactive demo (`demo/`).** The partner owns README sections 1–3 (problem, method, results/critique). Don't rewrite the `TODO` sections in `README.md` unless asked.
-- Remote: https://github.com/ksagithub1/longsocialbench-paper-presentation (branch `main`). The demo's Pages URL is https://ksagithub1.github.io/longsocialbench-paper-presentation/demo/. **Commit or push only when the owner asks.**
-- Submission is a zipped repo plus a GitHub link. It has to work in a private browser window with no special access, so assume GitHub Pages serves from the repo root and the demo lives at `/demo/`.
+- **The repo owner is responsible for the interactive demo (`demo/`).** The partner owns README sections 1–3. Don't rewrite the `TODO` sections in `README.md` unless asked.
+- Remote: https://github.com/ksagithub1/longsocialbench-paper-presentation (branch `main`, GitHub Pages from root). The live demo is at https://ksagithub1.github.io/longsocialbench-paper-presentation/demo/. **Commit or push only when the owner asks.**
+- Submission is a zipped repo plus the GitHub link, and it must work in a private window with no special access.
 
-Assignment requirements that constrain changes:
-- The interactive component must *illuminate a technical concept*. Showing code or a video doesn't count.
-- It must be reachable by a link, tested on a device other than ours, and have a fallback (`demo/fallback/`, `demo/DEMO_GUIDE.md`).
-- README needs: problem, approach, key technical details, results, critique, pseudocode or documented code, figures, a demo link, and references (the paper plus at least 3 resources, each with a sentence on why it helps).
-- The course explicitly penalizes generic, superficial AI-generated content. Every claim should be specific and traceable to the paper.
+Assignment rules that constrain changes: the demo must illuminate a technical concept (not just show code or video), be reachable by link, be tested on another device, and have a fallback (`demo/fallback/`). The README needs the full write-up and at least 3 extra references. The course penalizes generic AI-generated filler.
 
-## Demo architecture (`demo/`)
+## The demo: Thread Detective
 
-Static page with no build step, no framework, no server, and no API keys. Opening `index.html` from disk must keep working, because that is the offline fallback.
+A playful 4-round game that should take **5 minutes, 10 at most**. The owner explicitly asked for it to be simple, step-by-step, soft-colored and fun, after an earlier detailed version was too long and wordy. Protect that: one action per screen, very little text, and no new rounds or panels unless asked.
+
+| Round | Mechanic | Paper concept |
+|---|---|---|
+| 1 🧶 Untangle | Timed: tap each next reply in Leo and Sam's chain (#1→4→6→8→11→13→15→17) in the flat list; then a FLIP animation turns the list into a tree | The model only sees serialized text (Table 6: mean 662 messages) |
+| 2 🤖 Be the AI | 2 multiple-choice questions answered from the flat list (turning point = #13; Maya partly changes her mind) | C4/C5 capabilities; best AI 63.0%, humans 72.4% |
+| 3 🔎 Beat the search | Pick 3 messages to send vs. live BM25 top-3 (`[2, 19, 12]`, 0 of which react to #2) | Table 18 (20–31% evidence recall), Table 14 |
+| 4 ⚖️ Judge it | Card stack over the 6 replies to #2: for / against / off topic. #10 (joke) is "for", #7 (rhetorical question) is "against" | Table 21 oracle ladder 63.1 / 66.7 / 81.4 / 98.6 |
+
+Stars: 1–3 per round, so 12 in total. The results screen shows 44% average AI, 63% best AI, 72% humans.
+
+Navigation: the start page has a 3-step "How to play" box. Every round has ← Back, and the top-bar round buttons and results rows jump to any round. A finished round re-renders in **review mode** from `state.res[i]` (round 1 `{secs}`, round 2 `{answers}`, round 3 `{picked}`, round 4 `{choices}`), and its ↻ Try again calls `replay(i)`. Delayed callbacks are wrapped with `live()` or check `screenId`, so leaving mid-round never fires stale timers. URL hashes `#r1`–`#r4` and `#end` jump to a screen.
+
+### Files
 
 | File | Role |
 |---|---|
-| `index.html` | Five step panels (`#p-see`, `#p-answer`, `#p-retrieve`, `#p-judge`, `#p-numbers`), routed by URL hash (`#see` … `#numbers`) |
-| `app.js` | All UI: `ThreadView` (tree / transcript rendering), the questions, the retrieval lab, the labeling activity, HTML bar charts, tooltip, navigation |
-| `threadlib.js` | Pure logic, runs in the browser and in Node: `buildIndex`, `serialize`, `parentDistances`, `tokenize`, `bm25Rank`, `retrieveTopK`, `retrieveSubtrees`, `evidenceRecall` |
-| `data/thread.js` | `window.THREAD = {…}`: the synthetic episode and the 4 questions |
-| `data/results.js` | `window.RESULTS = {…}`: paper numbers, each block annotated with its table |
-| `reference/thread_tools.py` | Line-for-line Python port of `threadlib.js` (standard library only) |
+| `index.html` | Shell: top bar with round progress, `#stage`, confetti canvas, share dialog |
+| `app.js` | One function per screen (`intro`, `untangle`, `quiz`, `search`, `judge`, `finale`), with `show(i)` to navigate |
+| `style.css` | Soft pastel tokens (light and dark), messages, cards, animations |
+| `threadlib.js` | Pure logic shared with Node: `buildIndex`, `serialize`, `parentDistances`, `bm25Rank`, `retrieveTopK`, `retrieveSubtrees`, `evidenceRecall` |
+| `data/thread.js` | `window.THREAD`: 20 messages, people's avatar colors, and each round's content (`untangle`, `quiz`, `search`, `judge`) |
+| `data/results.js` | `window.RESULTS`: the handful of paper numbers used, each with its table |
+| `reference/thread_tools.py` | Python port of `threadlib.js`. Prints round 1's chain spread and round 3's BM25 picks |
 
 ### Rules that keep it working
 
-- **No `fetch()`.** Data is loaded as `<script>` globals so `file://` works. Keep it that way.
-- **`data/thread.js` must stay valid JSON after `window.THREAD =`.** The Python port parses it (`rsplit` on the last `window.THREAD =`): double quotes only, no trailing commas, no comments inside the object.
-- **Keep `threadlib.js` and `thread_tools.py` in sync.** That covers tokenizer regex, stopword list, plural stripping, BM25 params (k1=1.2, b=0.75), and tie-break (score desc, then id asc). Run the parity check below after touching either.
-- **Panel element ids must differ from the URL hashes.** They are `p-see` vs `#see`. If they matched, the browser would anchor-jump on load and hide the header. (This was a real bug.)
-- **Use the `fill(el, ...kids)` helper, not native `replaceChildren`, when a child may be `null`.** Native `replaceChildren` prints the literal text "null".
-- **Never measure layout inside a hidden panel.** Width is 0 there. Use `ResizeObserver` (see the error-audit segmented bar).
-- Insert data-derived text with `textContent`/`h()`, never `innerHTML`.
-
-### Thread and question data
-
-- The thread is an **original synthetic r/ChangeMyView-style episode** written for this demo. Do not paste real benchmark items or real forum text into it, and keep the footer disclosure.
-- Comment ids follow posting time (`t`). The six root replies (#1, #2, #3, #4, #12, #29) define branches A–F.
-- Structural facts the questions depend on, so check them before editing comments:
-  - The longest chain is #4→#8→#13→#17→#22→#27→#31→#35→#38→#39 (unique, depth 10). The Q3 gold answer is position 7 (#31).
-  - #3 has exactly 8 direct replies, which are the Q2/step-4 scope; gold labels are in `labels`/`labelNotes`. #37 (in another branch) is the deliberate scope-error decoy, and #19/#37 are the lexical "zone" decoys for BM25.
-  - OP's trajectory for Q4 is a narrowed claim (#23, #39); #36 is the partial-concession decoy.
-- Each question carries `capability`, `stem`, `scope`, `criterion`, `evidence`, `options[]` (with `gold`, a `why` naming the error type, and `counts` for Q2), and `takeaway`.
-
-### Paper numbers
-
-- Every number in `results.js`, in on-page text, and in README must match a specific table or section of the paper. Cite the table next to it. Do not round differently from the paper, and do not invent per-capability human numbers: the human 72.4% is an overall mean on a 150-item sample.
-- Commonly reused: baseline 43.9% (18-model mean), gold scope 55.0%, human 72.4%, best setting Opus 4.7 + option elimination 63.0%, CoT macro +2.4 pp, BM25/E5 evidence recall 0.201–0.310, oracle ladder 63.1 / 66.7 / 81.4 / 98.6 (Opus 4.7, 510-item subset), gold-scope error audit 60/16/14/10.
+- **No `fetch()` and no build step.** `file://` must keep working because it's the offline fallback.
+- **`data/thread.js` must stay valid JSON after `window.THREAD =`.** Python parses it, so use double quotes only, no trailing commas, and no comments inside the object.
+- **Round 3 depends on the wording.** Keyword search must keep grabbing decoys (the idea itself, #19 "fire people", #12 "fire alarm") and miss the reactions. Reactions to #2 must not reuse query words ("people", "team", "idea", "fire"). After any text edit, run `python3 demo/reference/thread_tools.py` and confirm 0 of 3 reactions.
+- **The round 1 hint names the next author** ("Find Sam's reply to #1") because #1 has two replies (#4 Sam, #19 Maya).
+- Use the `fill()` helper, not native `replaceChildren`, when a child may be `null`. Insert text with `textContent`/`h()`, never `innerHTML`.
+- Respect `prefers-reduced-motion`: confetti and the FLIP animation are skipped.
 
 ## Design conventions
 
-- **Keep on-screen text short.** The owner found the first version word-heavy. Each step shows a short title, one `.idea` line, and one `.try` instruction. Longer explanations go in a collapsed `<details class="more">` ("Why this matters"). Answer feedback is one short line per option, with the rest under "Why it's hard". Prefer plain words ("evidence found", "where to look") over paper jargon ("evidence recall", "gold scope") in visible UI. Keep the precise terms and table citations in chart subtitles and table views.
-
-- Color tokens live on `:root` in `style.css`. Dark mode is **defined explicitly** under both `@media (prefers-color-scheme: dark)` (guarded by `:root:not([data-theme="light"])`) and `:root[data-theme="dark"]`. When you add a token, add it to all three blocks.
-- Only two accent colors carry meaning: `--s1` (blue: selected, retrieved, baseline) and `--s2` (orange: parent, gold evidence, second series). `--neg` is used only for negative bars in the diverging lift chart. `--s1…--s4` appear together only in the error-audit segmented bar.
-- Branches are encoded by **position** (the six-lane gutter in transcript view), not color. A six-color palette failed colorblind-separation checks.
-- Never encode with color alone. Pair it with a text badge ("its parent", "gold evidence"), a ring vs. fill, or a legend. Every chart has a "Table view".
-- Charts are plain HTML/CSS bars: ≤16px thick, 4px rounded data end, square at the baseline, values at the tip (moved inside the bar when near the right edge), hairline grid.
-- Must work at 390px width with no horizontal page scroll. The **A+** button enlarges text for the projector.
+- Soft pastel palette: cream background with blurred lavender, mint and peach blobs; white rounded cards (22px radius); violet accent. Dark mode is defined separately under both the media query and `[data-theme="dark"]`, so add any new token to all three blocks.
+- Font: Nunito (Google Fonts) with a system fallback.
+- Short text only: a title, one line of instruction, and a one-line robot ("🤖") takeaway per round, with a paper number in it. Never color alone; correct and incorrect states always carry ✓/✗ text.
+- Must fit 360–390px phones with no sideways scroll. On narrow screens the top bar hides labels and stars.
 
 ## Commands
 
 ```bash
-# open the demo (macOS)
-open demo/index.html
-
-# reproduce the retrieval numbers shown in step 3
-python3 demo/reference/thread_tools.py           # BM25 k=5
-python3 demo/reference/thread_tools.py --k 12
-
-# JS/Python parity check: both lines must print identical id lists
-node -e 'global.window={};require("./demo/data/thread.js");const L=require("./demo/threadlib.js");for(const q of window.THREAD.questions)console.log(q.id,JSON.stringify(L.retrieveTopK(window.THREAD.comments,q.stem,5)))'
-python3 -c 'import sys,json;sys.path.insert(0,"demo/reference");import thread_tools as t;th=t.load_thread();[print(q["id"],json.dumps(t.retrieve_top_k(th["comments"],q["stem"],5)).replace(" ","")) for q in th["questions"]]'
-
-# serve over HTTP (to test the QR code / share link locally)
-python3 -m http.server 8000   # then visit http://localhost:8000/demo/
+open demo/index.html                       # play locally (macOS)
+python3 demo/reference/thread_tools.py     # check round 1 chain spread + round 3 keyword-search picks
+python3 -m http.server 8000                # serve over HTTP to test the QR/share dialog → http://localhost:8000/demo/
 ```
 
-After changing the UI, click through all five steps at desktop width and at ~390px, in both light and dark mode. If the screens changed meaningfully, refresh `demo/fallback/`.
+After changing the game, play it through at desktop width and at about 390px, in light and dark mode, then refresh `demo/fallback/` (one screenshot per screen, named in play order).
