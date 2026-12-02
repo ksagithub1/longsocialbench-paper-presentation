@@ -27,6 +27,14 @@ Stars: 1–3 per round, so 12 in total. The results screen shows 44% average AI,
 
 Navigation: the start page has a 3-step "How to play" box. Every round has ← Back, and the top-bar round buttons and results rows jump to any round. A finished round re-renders in **review mode** from `state.res[i]` (round 1 `{secs}`, round 2 `{answers}`, round 3 `{picked}`, round 4 `{choices}`), and its ↻ Try again calls `replay(i)`. Delayed callbacks are wrapped with `live()` or check `screenId`, so leaving mid-round never fires stale timers. URL hashes `#r1`–`#r4` and `#end` jump to a screen.
 
+Results page ("You vs. AI"): it shows **only the current player's own answers**. There is no leaderboard and no backend, and nothing is sent anywhere; the owner explicitly removed a live class leaderboard and asked that no one else's responses be shown. Each card pairs one round with the paper's score for the same skill:
+- Round 2 Q1 → C4 and Q2 → C5 (Table 3 baseline).
+- Round 3 → search recall (Table 18).
+- Round 4 → C3 (Table 3, the paper's own "how do replies split" example).
+- Overall → % right on the 11 judgment items in rounds 2–4, against each model's full-context overall score (Table 13) and human readers (Table 15).
+
+The data is `RESULTS.compareModels` and `RESULTS.compareSearch`. Keep the note that models answered the paper's questions on much longer threads, not this game's questions. Never present those numbers as AI answers to our items.
+
 ### Files
 
 | File | Role |

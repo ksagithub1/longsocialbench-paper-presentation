@@ -21,8 +21,8 @@ Giving AI the whole thread isn't enough. It has to **find** the right messages a
 
 1. **0:00** Click **Share** to show the QR code. Everyone opens it on their phone and taps **Start**.
 2. **0:30** Let everyone play. Walk around; the game explains itself.
-3. **5:00** Ask: "Who got the joke card wrong? The question card?" A show of hands makes the point that judging is hard even when you know where to look.
-4. **5:30** Put the results screen on the projector: 44% average AI, 63% best AI, 72% humans.
+3. **5:00** Each player ends on their own **You vs. AI** page, showing their answers next to Claude Opus 4.7, GPT-5, Gemini 2.5 Pro and the average AI on the same skills.
+4. **5:30** Ask: "Who beat the AI on the card-sorting round? Who got the joke card wrong?" A show of hands makes the point that judging is hard even when you know where to look.
 
 **Moving around:** every round has **← Back**, and the round numbers in the top bar jump to any round. A finished round opens in review mode (your time, answers, picks or sorts) with **↻ Try again**. When presenting, you can also add `#r1`–`#r4` or `#end` to the URL.
 

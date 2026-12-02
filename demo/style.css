@@ -327,12 +327,6 @@ details.instr[open] summary { margin-bottom: 10px; }
 .stars .off { color: var(--line); }
 .stars .pop { display: inline-block; animation: pop 0.5s backwards; }
 @keyframes pop { 0% { transform: scale(0); } 70% { transform: scale(1.3); } 100% { transform: scale(1); } }
-.big3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0; }
-.big3 div { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 8px; text-align: center; }
-.big3 b { display: block; font-size: clamp(1.5rem, 6vw, 2.1rem); font-weight: 900; line-height: 1.1; }
-.big3 small { color: var(--ink-2); font-weight: 700; font-size: 0.8rem; }
-.big3 .you b { color: var(--accent-ink); }
-.big3 .hum b { color: var(--good-ink); }
 .roundsum { display: grid; gap: 6px; margin: 10px 0 0; }
 .roundsum button {
   display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; text-align: left;
@@ -342,6 +336,29 @@ details.instr[open] summary { margin-bottom: 10px; }
 .roundsum .go { color: var(--ink-2); white-space: nowrap; }
 .roundsum .st { color: var(--star); letter-spacing: 1px; }
 .lesson { font-size: 1.1rem; font-weight: 800; text-align: center; margin: 16px 6px; }
+
+/* "You vs. AI" comparison */
+.cmpcard + .cmpcard { margin-top: 12px; }
+.cmpcard.overall { border: 2px solid var(--accent-soft); }
+.cmphead { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.cmptitle { margin: 0; font-weight: 900; font-size: 1.08rem; }
+.cmpwhere { margin: 2px 0 0; font-size: 0.82rem; color: var(--ink-2); font-weight: 700; }
+.ychip { border-radius: 999px; padding: 4px 12px; font-weight: 800; font-size: 0.88rem; white-space: nowrap; }
+.ychip.ok { background: var(--good-soft); color: var(--good-ink); }
+.ychip.no { background: var(--bad-soft); color: var(--bad-ink); }
+.ychip.na { background: var(--card-2); color: var(--ink-2); }
+.cmp { display: grid; gap: 7px; }
+.cmp .r { display: grid; grid-template-columns: 11rem 1fr 3.4rem; gap: 10px; align-items: center; font-size: 0.88rem; font-weight: 700; }
+.cmp .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmp .track { background: var(--card-2); border-radius: 999px; height: 14px; overflow: hidden; }
+.cmp .fill { height: 100%; width: 0; border-radius: 999px; background: #b8aef9; transition: width 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.cmp .pc { text-align: right; font-weight: 900; font-variant-numeric: tabular-nums; }
+.cmp .r.you { font-weight: 900; }
+.cmp .r.you .fill { background: var(--accent); }
+.cmp .r.human .fill { background: var(--good); }
+.cmp .r.tool .fill { background: var(--star); }
+.cmpinsight { margin: 10px 0 0; font-size: 0.88rem; color: var(--ink-2); }
+@media (max-width: 560px) { .cmp .r { grid-template-columns: 8.6rem 1fr 3rem; font-size: 0.8rem; gap: 7px; } }
 
 /* confetti & dialog */
 #confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; }

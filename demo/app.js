@@ -109,7 +109,8 @@
     screenId++;
     current = i;
     progress();
-    history.replaceState(null, "", i < 0 ? location.pathname : "#" + (i >= ROUNDS.length ? "end" : "r" + (i + 1)));
+    const hash = i < 0 ? "" : "#" + (i >= ROUNDS.length ? "end" : "r" + (i + 1));
+    history.replaceState(null, "", location.pathname + location.search + hash);
     const screen = h("section", {class: "screen"});
     stage.replaceChildren(screen);
     scrollTo({top: 0});
@@ -489,23 +490,88 @@
   }
 
   // ========================================================== RESULTS
+  // "You vs. AI": the player's own answers next to the paper's AI scores on the same skill.
+  // Nothing is sent anywhere, and no other player's answers are shown.
+  const TOTAL_ITEMS = T.quiz.length + T.search.budget + T.judge.order.length;   // 2 + 3 + 6 = 11 judgment items
+  /** Per-round correctness from this player's saved answers (null for rounds not played yet). */
+  function myResults() {
+    const quiz = state.res[1] ? state.res[1].answers.map((k, i) => !!T.quiz[i].options[k].gold) : null;
+    const useful = state.res[2] ? state.res[2].picked.filter(id => byId.get(id).parent === T.search.about).length : null;
+    const sorted = state.res[3] ? T.judge.order.filter(id => state.res[3].choices[id] === T.judge.labels[id]).length : null;
+    const all = quiz && useful != null && sorted != null;
+    const correct = all ? quiz.filter(Boolean).length + useful + sorted : null;
+    return {quiz, useful, sorted, correct, pct: all ? Math.round(correct / TOTAL_ITEMS * 100) : null};
+  }
+  /** Horizontal bars: "You" first (if played), then the comparison rows, highest first. */
+  function cmpBars(you, rows) {
+    const list = [...rows].sort((a, b) => b.pct - a.pct);
+    if (you != null) list.unshift({name: "You", pct: you, you: true});
+    const box = h("div", {class: "cmp"}, list.map(r =>
+      h("div", {class: "r" + (r.you ? " you" : r.human ? " human" : r.tool ? " tool" : "")},
+        h("span", {class: "nm"}, r.you ? "⭐ You" : r.human ? "👥 " + r.name : r.tool ? "🔎 " + r.name : "🤖 " + r.name),
+        h("div", {class: "track"}, h("div", {class: "fill", "data-w": r.pct})),
+        h("span", {class: "pc", text: (r.you ? String(r.pct) : r.pct.toFixed(1)) + "%"}))));
+    requestAnimationFrame(() => requestAnimationFrame(() =>
+      box.querySelectorAll(".fill").forEach(f => { f.style.width = Math.max(1.5, +f.dataset.w) + "%"; })));
+    return box;
+  }
+  function cmpCard({icon, title, where, you, bars, insight}) {
+    return h("div", {class: "card cmpcard"},
+      h("div", {class: "cmphead"},
+        h("div", null, h("p", {class: "cmptitle"}, `${icon} ${title}`), h("p", {class: "cmpwhere", text: where})),
+        you),
+      bars,
+      insight ? h("p", {class: "cmpinsight", text: insight}) : null);
+  }
+  const youChip = ok => ok == null ? h("span", {class: "ychip na", text: "Not played yet"})
+    : h("span", {class: "ychip " + (ok ? "ok" : "no"), text: ok ? "✓ You got it" : "✗ You missed it"});
+  const scoreChip = (n, of) => n == null ? youChip(null) : h("span", {class: "ychip " + (n / of >= 0.5 ? "ok" : "no"), text: `You: ${n} of ${of}`});
+
   function finale(s) {
     const total = state.stars.reduce((a, b) => a + b, 0);
     const played = state.res.filter(Boolean).length;
+    const me = myResults();
+    const M = R.compareModels;
+    const skill = key => M.map(m => ({name: m.name, pct: m[key]}));
     const title = played < ROUNDS.length ? "Almost there!" : total >= 10 ? "Thread Detective 🏆" : total >= 7 ? "Sharp Reader 🔍" : "Getting the Hang of It 🌱";
+
     s.append(h("div", {class: "hero", style: "padding-top:6px"},
-      h("p", {class: "kicker", text: "Your results"}), h("h1", {text: title}), starsEl(Math.round(total / 4), 3),
-      h("p", {class: "tiny", text: `${total} of 12 stars` + (played < ROUNDS.length ? ` · ${ROUNDS.length - played} round${ROUNDS.length - played > 1 ? "s" : ""} left` : "")})),
-      h("p", {class: "tiny", style: "text-align:center;margin:0 0 6px", text: "Tap a round to see your answers or try it again."}),
+        h("p", {class: "kicker", text: "Your results"}), h("h1", {text: title}), starsEl(Math.round(total / 4), 3),
+        h("p", {class: "tiny", text: `${total} of 12 stars` + (played < ROUNDS.length ? ` · ${ROUNDS.length - played} round${ROUNDS.length - played > 1 ? "s" : ""} left` : "")})),
       h("div", {class: "roundsum"}, ROUNDS.map((r, i) =>
         h("button", {type: "button", onclick: () => show(i)},
           h("span", null, `${r.icon} ${r.title} `, h("small", {style: "color:var(--ink-2)", text: state.res[i] ? state.detail[i] : "not played yet"})),
           h("span", {class: "go"}, h("span", {class: "st", text: "★".repeat(state.stars[i]) + "☆".repeat(3 - state.stars[i])}), " ›")))),
-      h("p", {class: "kicker", style: "margin-top:22px;text-align:center", text: "How AI does on the real benchmark"}),
-      h("div", {class: "big3"},
-        h("div", null, h("b", {text: Math.round(R.avgModel) + "%"}), h("small", {text: "Average AI"})),
-        h("div", {class: "you"}, h("b", {text: Math.round(R.bestModel) + "%"}), h("small", {text: "Best AI"})),
-        h("div", {class: "hum"}, h("b", {text: Math.round(R.human) + "%"}), h("small", {text: "Humans"}))),
+      h("p", {class: "tiny", style: "text-align:center;margin:6px 0 0", text: "Tap a round to see your answers or try it again."}),
+
+      h("h2", {style: "margin:28px 0 4px", text: "🤖 You vs. AI"}),
+      h("p", {class: "sub", text: "Your answers next to how AI models score on the same kind of question in the paper."}),
+
+      h("div", {class: "card cmpcard overall"},
+        h("div", {class: "cmphead"},
+          h("div", null, h("p", {class: "cmptitle", text: "🏁 Overall"}),
+            h("p", {class: "cmpwhere", text: me.pct == null ? "Finish rounds 2–4 to get your overall score" : `You got ${me.correct} of ${TOTAL_ITEMS} questions right in rounds 2–4`}))),
+        cmpBars(me.pct, [{name: "Human readers", pct: R.human, human: true}, ...M.map(m => ({name: m.name, pct: m.overall}))]),
+        h("p", {class: "cmpinsight", text: "No AI model gets close to human readers."})),
+
+      cmpCard({icon: "🔀", title: "Spotting when a conversation changes topic", where: "Round 2 · question 1",
+        you: youChip(me.quiz ? me.quiz[0] : null), bars: cmpBars(null, skill("C4")),
+        insight: "Even the best AI misses this about 1 in 3 times."}),
+      cmpCard({icon: "🧍", title: "Tracking one person across the thread", where: "Round 2 · question 2",
+        you: youChip(me.quiz ? me.quiz[1] : null), bars: cmpBars(null, skill("C5")),
+        insight: "No model gets this right more than about 2 in 3 times."}),
+      cmpCard({icon: "🔎", title: "Finding the messages that matter", where: "Round 3 · your 3 picks",
+        you: scoreChip(me.useful, T.search.budget),
+        bars: cmpBars(me.useful == null ? null : Math.round(me.useful / T.search.budget * 100),
+          [{name: "Keyword search (here)", pct: 0, tool: true}, ...R.compareSearch.map(x => ({...x, tool: true}))]),
+        insight: "Search tools grab messages with matching words, and miss most of what's needed."}),
+      cmpCard({icon: "⚖️", title: "Reading how a set of replies splits", where: "Round 4 · your 6 cards",
+        you: scoreChip(me.sorted, T.judge.order.length),
+        bars: cmpBars(me.sorted == null ? null : Math.round(me.sorted / T.judge.order.length * 100), skill("C3")),
+        insight: "One of AI's weakest skills: the average model gets 41%."}),
+
+      h("p", {class: "tiny", style: "margin:12px 4px 0", text:
+        "AI scores are from the paper (Tables 3, 13, 15 and 18), with the whole thread given. Models answered the paper's own questions on much longer threads, not these ones, so compare loosely."}),
       h("p", {class: "lesson", text: "Reading the whole thread isn't enough. AI has to find the right messages, then judge them correctly."}),
       h("div", {class: "row center"},
         h("button", {class: "btn secondary", type: "button", onclick: () => show(ROUNDS.length - 1)}, "← Back"),
@@ -556,5 +622,5 @@
 
   // -------------------------------------------------------------- start
   const m = /^#(?:r([1-4])|(end))$/.exec(location.hash);
-  show(m ? (m[2] ? ROUNDS.length : +m[1] - 1) : -1);
+  show(!m ? -1 : m[2] ? ROUNDS.length : +m[1] - 1);
 })();
