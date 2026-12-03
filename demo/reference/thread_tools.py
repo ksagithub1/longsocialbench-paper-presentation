@@ -197,14 +197,15 @@ def main() -> None:
     # Round 3: what does keyword search send?
     s = thread["search"]
     k = args.k or s["budget"]
-    picks = [i for i, _ in bm25_rank(comments, s["question"])[:k]]
-    reactions = [i for i in picks if by_id[i]["parent"] == s["about"]]
-    all_reactions = [c["id"] for c in comments if c["parent"] == s["about"]]
+    ranked = bm25_rank(comments, s["question"])[:k]
+    picks = [i for i, _ in ranked]
+    useful = s["useful"]   # hand-picked reactions (#16 replies to #2 but is off topic)
+    hits = [i for i in picks if i in useful]
     print(f"\nRound 3 query: {s['question']!r}")
-    print(f"  BM25 top-{k}: {picks} -> {len(reactions)} of {k} are reactions to #{s['about']}"
-          f" (recall {evidence_recall(picks, all_reactions):.0%} of {len(all_reactions)})")
-    for i in picks:
-        print(f"    #{i:<2} {by_id[i]['author']:6} {by_id[i]['text'][:70]}")
+    print(f"  BM25 top-{k}: {picks} -> {len(hits)} of {k} picks useful; "
+          f"recall {evidence_recall(picks, useful):.0%} of the {len(useful)} useful messages {useful}")
+    for i, score in ranked:
+        print(f"    #{i:<2} score {score:.2f}  {by_id[i]['author']:6} {by_id[i]['text'][:60]}")
     print("\nPaper, Table 18 (mean evidence recall, 1,462 items): BM25 k=20 0.201 · E5 k=20 0.203 · "
           "BM25 k=50 0.308 · E5 k=50 0.310")
 

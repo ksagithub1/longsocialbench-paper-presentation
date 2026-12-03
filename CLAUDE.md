@@ -20,7 +20,7 @@ A playful 4-round game that should take **5 minutes, 10 at most**. The owner exp
 |---|---|---|
 | 1 🧶 Untangle | Timed: tap each next reply in Leo and Sam's chain (#1→4→6→8→11→13→15→17) in the flat list; then a FLIP animation turns the list into a tree | The model only sees serialized text (Table 6: mean 662 messages) |
 | 2 🤖 Be the AI | 2 multiple-choice questions answered from the flat list (turning point = #13; Maya partly changes her mind) | C4/C5 capabilities; best AI 63.0%, humans 72.4% |
-| 3 🔎 Beat the search | Pick 3 messages to send vs. live BM25 top-3 (`[2, 19, 12]`, 0 of which react to #2) | Table 18 (20–31% evidence recall), Table 14 |
+| 3 🔎 Beat the search | Pick 3 messages to send vs. live BM25 top-3 (`[2, 19, 12]`, scores 4.43 / 3.51 / 3.22, 0 useful). "Useful" is the explicit list `search.useful` = #5 #7 #9 #10 #18, not "any reply to #2" (#16 replies to #2 but is off topic) | Table 18 (20–31% evidence recall), Table 14 |
 | 4 ⚖️ Judge it | Card stack over the 6 replies to #2: for / against / off topic. #10 (joke) is "for", #7 (rhetorical question) is "against" | Table 21 oracle ladder 63.1 / 66.7 / 81.4 / 98.6 |
 
 Stars: 1–3 per round, so 12 in total. The results screen shows 44% average AI, 63% best AI, 72% humans.
@@ -51,7 +51,8 @@ The data is `RESULTS.compareModels` and `RESULTS.compareSearch`. Keep the note t
 
 - **No `fetch()` and no build step.** `file://` must keep working because it's the offline fallback.
 - **`data/thread.js` must stay valid JSON after `window.THREAD =`.** Python parses it, so use double quotes only, no trailing commas, and no comments inside the object.
-- **Round 3 depends on the wording.** Keyword search must keep grabbing decoys (the idea itself, #19 "fire people", #12 "fire alarm") and miss the reactions. Reactions to #2 must not reuse query words ("people", "team", "idea", "fire"). After any text edit, run `python3 demo/reference/thread_tools.py` and confirm 0 of 3 reactions.
+- **Round 3 depends on the wording.** Keyword search must keep grabbing decoys (the idea itself, #19 "fire people", #12 "fire alarm") and miss the reactions. Reactions to #2 must not reuse query words ("people", "team", "idea", "fire"). After any text edit, run `python3 demo/reference/thread_tools.py` and confirm 0 of 3 picks are useful. Quote BM25 scores only from that script's output, since any wording change shifts them.
+- **Compare like with like.** The results page's round 3 card uses recall (useful messages found ÷ 5), the same measure as the paper's Table 18. Claims about "all models" must hold for all 18 rows of the cited table, not just the 3 shown. The start page must keep its line saying the thread is an original example, not from the benchmark.
 - **The round 1 hint names the next author** ("Find Sam's reply to #1") because #1 has two replies (#4 Sam, #19 Maya).
 - Use the `fill()` helper, not native `replaceChildren`, when a child may be `null`. Insert text with `textContent`/`h()`, never `innerHTML`.
 - Respect `prefers-reduced-motion`: confetti and the FLIP animation are skipped.
