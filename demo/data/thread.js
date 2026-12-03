@@ -58,7 +58,7 @@ window.THREAD = {
       "hint": "Maya wrote 4 messages in different parts of the list. Look for her M avatar.",
       "options": [
         {"text": "No, never", "why": "#19 sounds firm, but read #9."},
-        {"text": "Partly, with a fix", "gold": true, "why": "#9 and #14: she'd keep them if slackers could be fired. Her messages are in 3 different branches."},
+        {"text": "Partly, with a fix", "gold": true, "why": "#9 and #14: she'd keep them if slackers could be fired. Her messages are spread across different parts of the thread."},
         {"text": "Yes, fully", "why": "Too far. She only accepts them with a fix."},
         {"text": "No, even more against", "why": "The opposite. She softens in #9."}
       ],
@@ -69,7 +69,8 @@ window.THREAD = {
   "search": {
     "question": "How do people react to Priya's idea of letting teams fire a slacker?",
     "budget": 3,
-    "about": 2
+    "about": 2,
+    "useful": [5, 7, 9, 10, 18]
   },
 
   "judge": {

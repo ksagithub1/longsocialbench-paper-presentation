@@ -70,7 +70,7 @@
         ["❓", "The question is: **How do people react to Priya's idea (#2)?**"],
         ["👆", "Tap the **3 messages** you'd send to the AI. Tap one again to unselect it."],
         ["📨", "Press **Send to AI** to compare your picks with what keyword search picked."]],
-      tip: "Reactions to Priya's idea are replies to #2. Look for the tag ↩ #2."},
+      tip: "Reactions to Priya's idea are replies to #2 (look for ↩ #2). But not every reply is about the idea."},
     {icon: "⚖️", title: "Judge it",
       do: "Sort 6 replies: 👍 for · 👎 against · 🤷 off topic.",
       learn: "why judging is AI's weakest spot",
@@ -216,7 +216,8 @@
         h("small", {class: "learn"}, "You'll learn: ", r.learn)))),
       h("button", {class: "btn big", type: "button", onclick: () => show(state.res.findIndex(x => !x) < 0 ? ROUNDS.length : state.res.findIndex(x => !x))},
         state.res.some(Boolean) ? "Continue →" : "Start →"),
-      h("p", {class: "tiny", style: "margin-top:14px", text: "About 5 minutes · Based on LongSocialBench (EMNLP 2026)"})));
+      h("p", {class: "tiny", style: "margin-top:14px", text: "About 5 minutes · Based on LongSocialBench (EMNLP 2026)"}),
+      h("p", {class: "tiny", style: "margin-top:2px", text: "The thread is an original example written for this game, not taken from the benchmark."})));
   }
 
   // ========================================================= ROUND 1
@@ -307,7 +308,7 @@
   }
 
   // ========================================================= ROUND 2
-  const quizTakeaway = () => bot("On questions like these, the ", h("b", {text: `best AI scores ${R.bestModel}%`}),
+  const quizTakeaway = () => bot("On the paper's benchmark, the ", h("b", {text: `best AI scores ${R.bestModel}%`}),
     ` and the average AI ${R.avgModel}%. Humans score ${R.human}%.`);
   /** Answer buttons for a question; once `chosen` is set they show right/wrong and the reason. */
   function optionsEl(q, chosen, onPick) {
@@ -376,7 +377,10 @@
   // ========================================================= ROUND 3
   function search(s) {
     const S = T.search;
-    const isReaction = id => byId.get(id).parent === S.about;
+    // Useful = the hand-picked reactions to the idea (like the paper's author-chosen evidence),
+    // not "any reply to #2": #16 replies to #2 but is off topic.
+    const usefulSet = new Set(S.useful);
+    const isReaction = id => usefulSet.has(id);
     s.append(...header(2));
     if (state.res[2]) return results(state.res[2].picked);
 
@@ -408,6 +412,7 @@
       state.detail[2] = `${mine} vs ${theirs}`;
       const reason = id => isReaction(id) ? "✓ A reaction to the idea"
         : id === S.about ? "✗ The idea itself, not a reaction"
+        : byId.get(id).parent === S.about ? `✗ Replies to #${S.about}, but it's off topic`
         : `✗ Not a reply to #${S.about}` + (/fire/i.test(byId.get(id).text) ? ' (it just says "fire")' : "");
       const side = (title, ids, n) => h("div", {class: "side"},
         h("h3", null, title, h("span", {class: "pill" + (n ? " good" : ""), text: `${n}/${S.budget} useful`})),
@@ -481,7 +486,7 @@
       }));
       s.append(scoreCard(`You got ${right} of ${J.order.length}!`, "The joke (#10) is a yes, and the question (#7) is a no.", state.stars[3]),
         yours,
-        bot("Being told where to look barely helps the AI either. Here's the best AI, ", h("b", {text: "Claude Opus 4.7"}), ":", ladder,
+        bot("For the best AI, being told where to look helps only a little. Knowing how to judge each message helps a lot. Here's ", h("b", {text: "Claude Opus 4.7"}), ":", ladder,
           h("p", {class: "tiny", style: "margin:8px 0 0", text: "The big jump comes from knowing how to judge each message, not where to look. (Table 21, 510-question subset)"})),
         navRow(3));
       requestAnimationFrame(() => requestAnimationFrame(() =>
@@ -496,12 +501,15 @@
   /** Per-round correctness from this player's saved answers (null for rounds not played yet). */
   function myResults() {
     const quiz = state.res[1] ? state.res[1].answers.map((k, i) => !!T.quiz[i].options[k].gold) : null;
-    const useful = state.res[2] ? state.res[2].picked.filter(id => byId.get(id).parent === T.search.about).length : null;
+    const useful = state.res[2] ? state.res[2].picked.filter(id => T.search.useful.includes(id)).length : null;
     const sorted = state.res[3] ? T.judge.order.filter(id => state.res[3].choices[id] === T.judge.labels[id]).length : null;
     const all = quiz && useful != null && sorted != null;
     const correct = all ? quiz.filter(Boolean).length + useful + sorted : null;
     return {quiz, useful, sorted, correct, pct: all ? Math.round(correct / TOTAL_ITEMS * 100) : null};
   }
+  /** How many useful messages live BM25 keyword search finds with the same 3-message budget. */
+  const searchFound = () => L.bm25Rank(C, T.search.question).slice(0, T.search.budget)
+    .filter(r => T.search.useful.includes(r.id)).length;
   /** Horizontal bars: "You" first (if played), then the comparison rows, highest first. */
   function cmpBars(you, rows) {
     const list = [...rows].sort((a, b) => b.pct - a.pct);
@@ -556,15 +564,18 @@
 
       cmpCard({icon: "🔀", title: "Spotting when a conversation changes topic", where: "Round 2 · question 1",
         you: youChip(me.quiz ? me.quiz[0] : null), bars: cmpBars(null, skill("C4")),
-        insight: "Even the best AI misses this about 1 in 3 times."}),
+        insight: "Even the best of all 18 models in the paper misses this about 1 in 3 times."}),
       cmpCard({icon: "🧍", title: "Tracking one person across the thread", where: "Round 2 · question 2",
         you: youChip(me.quiz ? me.quiz[1] : null), bars: cmpBars(null, skill("C5")),
-        insight: "No model gets this right more than about 2 in 3 times."}),
-      cmpCard({icon: "🔎", title: "Finding the messages that matter", where: "Round 3 · your 3 picks",
-        you: scoreChip(me.useful, T.search.budget),
-        bars: cmpBars(me.useful == null ? null : Math.round(me.useful / T.search.budget * 100),
-          [{name: "Keyword search (here)", pct: 0, tool: true}, ...R.compareSearch.map(x => ({...x, tool: true}))]),
-        insight: "Search tools grab messages with matching words, and miss most of what's needed."}),
+        insight: "None of the paper's 18 models gets this right more than about 2 in 3 times."}),
+      // Same measure as the paper's Table 18: share of the needed messages that were found (recall).
+      cmpCard({icon: "🔎", title: "Finding the messages that matter",
+        where: `Round 3 · share of the ${T.search.useful.length} useful messages found (you could pick ${T.search.budget})`,
+        you: me.useful == null ? youChip(null) : h("span", {class: "ychip " + (me.useful ? "ok" : "no"), text: `You found ${me.useful} of ${T.search.useful.length}`}),
+        bars: cmpBars(me.useful == null ? null : Math.round(me.useful / T.search.useful.length * 100),
+          [{name: "Keyword search (here)", pct: Math.round(searchFound() / T.search.useful.length * 100), tool: true},
+            ...R.compareSearch.map(x => ({...x, tool: true}))]),
+        insight: "Search tools grab messages with matching words. In the paper they find only 20–31% of what's needed, even when picking 20–50 messages."}),
       cmpCard({icon: "⚖️", title: "Reading how a set of replies splits", where: "Round 4 · your 6 cards",
         you: scoreChip(me.sorted, T.judge.order.length),
         bars: cmpBars(me.sorted == null ? null : Math.round(me.sorted / T.judge.order.length * 100), skill("C3")),
