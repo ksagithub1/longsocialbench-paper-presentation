@@ -1,6 +1,6 @@
 # LongSocialBench: Do Long-Context LLMs Understand Online Discussion Threads?
 
-Kevin Amanna and Andrew Whiteside, DS 5690 (Generative AI), paper presentation on Liu, Khaziev, Hakkani-Tür & Abdelzaher (EMNLP 2026). We tried to write this so someone who missed our talk could still read through it and get the paper.
+Kevin Amanna and Andrew Whiteside, DS 5690 (Generative AI), paper presentation on Liu, Khaziev, Hakkani-Tür & Abdelzaher (EMNLP 2026).
 
 **▶ Play the demo: [Thread Detective](https://ksagithub1.github.io/longsocialbench-paper-presentation/demo/)**, a 5-minute game. You can also open [`demo/index.html`](demo/index.html) locally; it works offline.
 
