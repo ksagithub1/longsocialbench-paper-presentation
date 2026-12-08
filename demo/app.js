@@ -67,7 +67,7 @@
       learn: "why search tools miss key messages",
       goal: "Choose the best 3 messages for answering a question, then see if you beat keyword search.",
       steps: [
-        ["❓", "The question is: **How do people react to Priya's idea (#2)?**"],
+        ["❓", `The question is: **${T.search.question}** (Priya's idea is #2.) Keyword search will search for exactly these words.`],
         ["👆", "Tap the **3 messages** you'd send to the AI. Tap one again to unselect it."],
         ["📨", "Press **Send to AI** to compare your picks with what keyword search picked."]],
       tip: "Reactions to Priya's idea are replies to #2 (look for ↩ #2). But not every reply is about the idea."},
@@ -267,7 +267,7 @@
         clock.textContent = secs.toFixed(1) + " s"; clock.classList.add("good");
         fill(hint, h("b", {text: `🎉 Done in ${secs.toFixed(1)} seconds!`}));
         confetti();
-        const btn = h("button", {class: "btn", type: "button"}, "🧶 Now untangle it");
+        const btn = h("button", {class: "btn", type: "button"}, "🧶 Untangle");
         const row = h("div", {class: "row center", style: "margin-top:14px"}, btn);
         s.append(row);
         btn.addEventListener("click", () => {
@@ -418,7 +418,8 @@
         h("h3", null, title, h("span", {class: "pill" + (n ? " good" : ""), text: `${n}/${S.budget} useful`})),
         ids.map(id => h("div", {class: "item " + (isReaction(id) ? "yes" : "no")},
           h("b", {text: reason(id)}), `#${id} ${byId.get(id).author}: ${byId.get(id).text}`)));
-      s.append(h("div", {class: "vs"}, side("🙋 You", mineIds, mine), side("🔎 Keyword search", bm25, theirs)));
+      s.append(h("p", {class: "searched"}, "🔎 Keyword search looked for the words in: ", h("b", {text: `“${S.question}”`})),
+        h("div", {class: "vs"}, side("🙋 You", mineIds, mine), side("🔎 Keyword search", bm25, theirs)));
       if (celebrate && mine > theirs) confetti();
       s.append(bot("Keyword search grabs messages that share words with the question, like a fire alarm story. ",
         h("b", {text: `In the paper, search finds only ${R.searchRecall[0]}–${R.searchRecall[1]}% of the messages the AI needs,`}),
@@ -430,7 +431,8 @@
   function judge(s) {
     const J = T.judge, about = byId.get(J.about);
     s.append(...header(3));
-    s.append(h("div", {class: "parentnote"}, "💡 ", h("b", {text: `#${about.id} ${about.author}: `}), about.text));
+    const note = h("div", {class: "parentnote"}, "💡 ", h("b", {text: `#${about.id} ${about.author}: `}), about.text);
+    s.append(note);
     if (state.res[3]) return results(state.res[3].choices);
 
     let i = 0, busy = false;
@@ -441,8 +443,17 @@
     const buttons = h("div", {class: "choices"},
       Object.keys(JUDGE_NAMES).map(k =>
         h("button", {class: "choice", type: "button", onclick: () => choose(k)}, h("span", {"aria-hidden": "true", text: JUDGE_EMOJI[k]}), JUDGE_NAMES[k])));
-    s.append(deck, buttons, flash, counter);
-    showCard();
+    // Like round 1's "Go!": read the instructions first, then jump down so the idea, the card
+    // and the answer buttons all fit on screen (small phones included).
+    const start = h("button", {class: "btn big", type: "button"}, "Start sorting →");
+    const startRow = h("div", {class: "row center"}, start);
+    s.append(startRow);
+    start.addEventListener("click", () => {
+      startRow.remove();
+      s.append(deck, buttons, flash, counter);
+      showCard();
+      note.scrollIntoView({block: "start", behavior: REDUCED ? "auto" : "smooth"});
+    });
 
     function showCard() {
       const c = byId.get(J.order[i]);
@@ -451,19 +462,30 @@
           h("b", {text: c.author}), h("span", {class: "id", text: "#" + c.id})),
         c.text));
       counter.textContent = `${i + 1} of ${J.order.length}`;
+      flash.className = "flash"; flash.replaceChildren();   // feedback always belongs to the card it's about
+      buttons.querySelectorAll("button").forEach(b => { b.disabled = false; });
+    }
+    function next() {
+      i++; busy = false;
+      if (i < J.order.length) showCard(); else finish();
     }
     function choose(k) {
       if (busy) return;
       busy = true;
+      buttons.querySelectorAll("button").forEach(b => { b.disabled = true; });
       const id = J.order[i], gold = J.labels[id], ok = k === gold;
       choices[id] = k;
       flash.className = "flash " + (ok ? "ok" : "no");
-      flash.textContent = ok ? `✓ ${id === 7 || id === 10 ? "Tricky one, nice! " : ""}${J.notes[id]}` : `✗ It's "${JUDGE_NAMES[gold]}". ${J.notes[id]}`;
       deck.firstChild.classList.add("out-" + k);
-      setTimeout(live(() => {
-        i++; busy = false;
-        if (i < J.order.length) { showCard(); if (ok) flash.textContent = ""; } else finish();
-      }), ok ? 900 : 1900);
+      if (ok) {
+        flash.textContent = `✓ ${id === 7 || id === 10 ? "Tricky one, nice! " : ""}${J.notes[id]}`;
+        setTimeout(live(next), 900);
+      } else {
+        // Wrong: explain, and let the player move on when they've read it.
+        const last = i === J.order.length - 1;
+        fill(flash, h("div", {text: `✗ #${id}: it's "${JUDGE_NAMES[gold]}". ${J.notes[id]}`}),
+          h("button", {class: "btn", type: "button", onclick: next}, last ? "See results →" : "Next card →"));
+      }
     }
     function finish() {
       const right = J.order.filter(id => choices[id] === J.labels[id]).length;
@@ -571,9 +593,9 @@
       // Same measure as the paper's Table 18: share of the needed messages that were found (recall).
       cmpCard({icon: "🔎", title: "Finding the messages that matter",
         where: `Round 3 · share of the ${T.search.useful.length} useful messages found (you could pick ${T.search.budget})`,
-        you: me.useful == null ? youChip(null) : h("span", {class: "ychip " + (me.useful ? "ok" : "no"), text: `You found ${me.useful} of ${T.search.useful.length}`}),
+        you: me.useful == null ? youChip(null) : h("span", {class: "ychip " + (me.useful / T.search.budget >= 0.5 ? "ok" : "no"), text: `You found ${me.useful} of ${T.search.useful.length}`}),
         bars: cmpBars(me.useful == null ? null : Math.round(me.useful / T.search.useful.length * 100),
-          [{name: "Keyword search (here)", pct: Math.round(searchFound() / T.search.useful.length * 100), tool: true},
+          [{name: "Keyword · here", pct: Math.round(searchFound() / T.search.useful.length * 100), tool: true},
             ...R.compareSearch.map(x => ({...x, tool: true}))]),
         insight: "Search tools grab messages with matching words. In the paper they find only 20–31% of what's needed, even when picking 20–50 messages."}),
       cmpCard({icon: "⚖️", title: "Reading how a set of replies splits", where: "Round 4 · your 6 cards",

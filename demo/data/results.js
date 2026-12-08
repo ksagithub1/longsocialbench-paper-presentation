@@ -20,8 +20,8 @@ window.RESULTS = {
   ],
   // Search tools in the paper: mean share of needed messages retrieved (Table 18)
   compareSearch: [
-    {name: "BM25 search (paper)", pct: 20.1},   // top 20 comments
-    {name: "E5 search (paper)",   pct: 31.0}    // top 50 comments
+    {name: "BM25 · paper", pct: 20.1},   // BM25, top 20 comments
+    {name: "E5 · paper",   pct: 31.0}    // E5, top 50 comments
   ],
   // Claude-Opus-4.7, 510-question subset (Table 21)
   oracle: [
