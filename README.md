@@ -1,6 +1,6 @@
 # LongSocialBench: Do Long-Context LLMs Understand Online Discussion Threads?
 
-Our write-up of Liu, Khaziev, Hakkani-Tür & Abdelzaher (EMNLP 2026) for the AI SOTA Paper Presentations in DS 5690. Kevin Amanna and Andrew Whiteside.
+This repository is our learning resource for Liu, Khaziev, Hakkani-Tür & Abdelzaher (EMNLP 2026), which we presented for the AI SOTA Paper Presentations in DS 5690. It was put together by Kevin Amanna and Andrew Whiteside, and our goal was for anyone to be able to read through it and understand the paper without us being in the room.
 
 **▶ Play the demo: [Thread Detective](https://ksagithub1.github.io/longsocialbench-paper-presentation/demo/)**, a 5-minute game. You can also open [`demo/index.html`](demo/index.html) locally; it works offline.
 
@@ -28,20 +28,15 @@ demo/
 
 ## 1. Problem and contribution
 
-**The limitation.** A popular Reddit or Hacker News post can collect hundreds of comments. Some answer the post, some reply to a reply, some go off topic, and some people change their minds halfway through. Context windows are now big enough to hold an entire thread (the median benchmark thread is about **73K tokens**, the longest 119K), so it is tempting to assume a model that *reads* the thread *understands* it. This paper checks whether that's actually true. As the authors put it, "it remains unclear whether current systems can understand such discussions as structured social interaction" (§1).
+**The limitation.** A popular Reddit or Hacker News post can collect hundreds of comments, and those comments are rarely simple. Some answer the original post, some reply to a reply, some go completely off topic, and some people change their minds halfway through the discussion. Context windows have now grown large enough to hold an entire thread (the median benchmark thread is about **73K tokens**, and the longest is 119K), so it is easy to assume that a model that can *read* a whole thread can also *understand* it. This paper tests whether that assumption actually holds. As the authors put it, "it remains unclear whether current systems can understand such discussions as structured social interaction" (§1).
 
-**What earlier work did.** There were two kinds of benchmarks before this, and each one only covers half the problem (Table 1):
+**What earlier work did.** Before this paper, there were two kinds of benchmarks, and each of them only covered half of the problem (Table 1). Long-context benchmarks like LongBench, RULER and HELMET test long inputs, but those inputs are documents or linear dialogues where nothing branches. Social-reasoning benchmarks like SocialIQA and ToMBench test stance, intent and theory of mind, but on short passages where the relevant evidence is already in front of the model. Neither one tests **branching, multi-party reply trees** at real length, where the model has to not only find the evidence, but also interpret it socially.
 
-- *Long-context benchmarks* (LongBench, RULER, HELMET) test long inputs, but those inputs are documents or linear dialogues. Nothing in them branches.
-- *Social-reasoning benchmarks* (SocialIQA, ToMBench) test stance, intent and theory of mind, but on short passages where the relevant evidence is already in front of the model.
+**What this paper adds.** The paper contributes three things:
 
-Neither one tests **branching, multi-party reply trees** at real length, where the model has to find the evidence *and* interpret it socially.
-
-**What this paper adds.**
-
-1. **A benchmark.** It has **1,462** verified, human-authored, 4-option questions over **94** complete threads from Hacker News, Reddit r/ChangeMyView and Stack Exchange.
-2. **A capability taxonomy.** It defines six capabilities, from reading one comment to reasoning over the whole tree (see section 2).
-3. **A diagnosis.** It evaluates **18 models** across full context, reasoning prompts, retrieval and structure-aware retrieval, and then runs oracle experiments that separate *finding* the evidence from *interpreting* it. The headline finding: "the missing capability is not context access or prompting alone, but social understanding over structured reply trees" (abstract).
+1. **A benchmark** of **1,462** verified, human-authored, 4-option questions over **94** complete threads from Hacker News, Reddit r/ChangeMyView and Stack Exchange.
+2. **A capability taxonomy** of six capabilities, ranging from reading a single comment to reasoning over the whole tree (see section 2).
+3. **A diagnosis** of **18 models** across full context, reasoning prompts, retrieval and structure-aware retrieval, followed by oracle experiments that separate *finding* the evidence from *interpreting* it. Their headline finding is that "the missing capability is not context access or prompting alone, but social understanding over structured reply trees" (abstract).
 
 ## 2. How it works
 
@@ -70,11 +65,11 @@ flowchart LR
   Tree -- serialize --> L["Flat list (what the model reads)<br/>01 · 02 · 03 · 04 · 05 · 06 · 07 · 08"]
 ```
 
-**Connection to the transformer.** This is the part we found most interesting. Self-attention has no idea what "reply to" means. All it has is tokens and their positions:
+**Connection to the transformer.** This was the part of the paper we found the most insightful, because it ties directly back to the transformer as we studied it in class. Self-attention has no built-in understanding of what "reply to" means, and all it has to work with are tokens and their positions:
 
 $$\text{Attention}(Q,K,V)=\operatorname{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right)V$$
 
-Positional encodings (such as RoPE) tell the model how far apart two tokens are *in the sequence*, not in the tree. When the list is in time order, sibling branches interleave, so a reply can sit hundreds of comments (thousands of tokens) away from its parent. The only link between them is the string `parent=48`. To use it, the model has to attend from the reply to whichever earlier line begins with `[48 |`. That is a long-range, content-addressed lookup, repeated for every comment and chained across depths. A bigger context window lets the model *see* every comment, but it doesn't make rebuilding the tree any easier. Round 1 of our demo makes you do this lookup by hand, and it's surprisingly annoying even with 20 messages.
+Positional encodings (such as RoPE) tell the model how far apart two tokens are *in the sequence*, not how far apart they are in the tree. When the list is in time order, sibling branches interleave, which means a reply can sit hundreds of comments (thousands of tokens) away from its parent. The only link between them is the string `parent=48`, so to use it the model has to attend from the reply back to whichever earlier line begins with `[48 |`. That is a long-range, content-addressed lookup, and it has to be repeated for every comment and chained across every level of depth. A bigger context window lets the model *see* every comment, but it does not make rebuilding the tree any easier. Round 1 of our demo has you do this lookup by hand, and we found that it is surprisingly difficult even with only 20 messages.
 
 ### 2.2 What is measured: six capabilities
 
@@ -108,7 +103,7 @@ $$\text{Recall}(R,G)=\frac{|R\cap G|}{|G|}$$
 
 ### 2.4 Pseudocode
 
-The core steps are short enough to write yourself. A documented, runnable version is in [`demo/threadlib.js`](demo/threadlib.js), with a line-for-line Python port in [`demo/reference/thread_tools.py`](demo/reference/thread_tools.py).
+The core steps are short enough for another student to implement on their own. A documented, runnable version is in [`demo/threadlib.js`](demo/threadlib.js), with a line-for-line Python port in [`demo/reference/thread_tools.py`](demo/reference/thread_tools.py).
 
 ```
 SERIALIZE(tree, order = "time"):
@@ -135,14 +130,14 @@ EVALUATE(model, thread, question, options, setting):
 
 ### 2.5 The paper's fix: separate finding the evidence from judging it
 
-To figure out *where* models go wrong, the authors broke answering into three stages and ran them with Claude Opus 4.7:
+To understand *where* models go wrong, the authors broke the process of answering into three stages and ran them with Claude Opus 4.7:
 
 ```mermaid
 flowchart LR
   E["01 Enumerate<br/>find relevant comments and branches<br/><i>evidence localization</i>"] --> L["02 Label<br/>judge each against the question's criterion<br/><i>evidence interpretation</i>"] --> A["03 Aggregate<br/>combine the labels into an answer<br/><i>final reasoning</i>"]
 ```
 
-Then they swapped in human (oracle) answers for one stage at a time to see which stage was holding the model back. The results are in section 3.
+They then swapped in human (oracle) answers for one stage at a time, which allowed them to see which stage was really holding the model back. These results are discussed in section 3.
 
 ## 3. Results, critique, and application
 
@@ -159,9 +154,9 @@ Then they swapped in human (oracle) answers for one stage at a time to see which
 | Best setting of 29 (Claude Opus 4.7 + option elimination) | **63.0%** |
 | Five human readers (separate, shorter set) | **72.4%** |
 
-**By capability (18-model average, full context).** C1 59.8% · C2 50.7% · C3 40.8% · C4 43.0% · C5 42.7% · C6 38.6%. Once a question needs the whole tree (C3–C6) instead of one comment or one pair (C1–C2), accuracy falls by about 10 to 20 points.
+**By capability (18-model average, full context).** C1 59.8% · C2 50.7% · C3 40.8% · C4 43.0% · C5 42.7% · C6 38.6%. Once a question requires the whole tree (C3–C6) rather than one comment or one reply pair (C1–C2), accuracy falls by about 10 to 20 points.
 
-**Retrieval hurts.** Flat retrieval recovers only **20–31%** of the gold evidence comments (BM25 top-20 recovers 20.1%, E5 top-50 recovers 31.0%; Table 18). Flat retrieval often scores *below* simply giving the model the full thread, and the drop is worst on C3 (Fig. 2). Reasoning prompts generally help, but "additional reasoning … does little to resolve the capabilities that require organizing evidence across larger thread structures" (§5.1).
+**Retrieval hurts.** Flat retrieval was able to recover only **20–31%** of the gold evidence comments (BM25 top-20 recovers 20.1%, E5 top-50 recovers 31.0%; Table 18). Flat retrieval often scores *below* simply giving the model the full thread, and the drop is worst on C3 (Fig. 2). Reasoning prompts generally help, but "additional reasoning … does little to resolve the capabilities that require organizing evidence across larger thread structures" (§5.1).
 
 **Oracle ladder (Claude Opus 4.7, 510 questions, Table 21).**
 
@@ -173,22 +168,22 @@ Then they swapped in human (oracle) answers for one stage at a time to see which
 | Both | 98.6% | +35.5 |
 | Structured Enumerate→Label→Aggregate pipeline, no oracle | 70.0% | +6.9 |
 
-This was the result that stuck with us. *Understanding* the evidence is a much bigger problem than *finding* it. Giving the model the right comments only adds 3.6 points, but giving it the correct labels adds 18.3. With both, it gets 98.6%, so the last step (putting the labels together) is basically not the problem.
+This was the result that stood out to us the most. *Understanding* the evidence is a much bigger problem for these models than *finding* it. Giving the model the right comments only adds 3.6 points, but giving it the correct labels adds 18.3. With both kinds of help, it reaches 98.6%, which tells us that the final step of putting the labels together is not where the model is struggling.
 
 ### 3.2 Where this is useful
 
-- **Thread summarization and moderation tools.** Anything that summarizes a Reddit or Slack thread, flags pile-ons, or reports "what the community thinks" depends on C3–C5. Based on these results, just pasting the whole thread into a model will often get the big picture wrong.
-- **RAG design.** Chunking a conversation into separate comments and retrieving by similarity throws away the reply structure. Retrieve whole branches, or keep parent context attached to each reply.
-- **Agent pipelines.** An explicit enumerate → label → aggregate loop is a cheap +6.9-point improvement that needs no new model.
+We think these findings matter most for anyone building tools on top of online discussions. Anything that summarizes a Reddit or Slack thread, flags pile-ons, or reports "what the community thinks" depends heavily on C3–C5, and based on these results, simply pasting the whole thread into a model will often get the big picture wrong. This also has implications for **RAG design**, since chunking a conversation into separate comments and retrieving by similarity throws away the reply structure that gives those comments meaning. Retrieving whole branches, or keeping the parent attached to each reply, is a better starting point. Finally, for **agent pipelines**, an explicit enumerate → label → aggregate loop gave a +6.9-point improvement without needing a new model at all.
 
 ### 3.3 Critique and open questions
 
-- **Narrow sources.** 94 threads from three English-language, text-only platforms, two of them (CMV and Stack Exchange) with strong norms of reasoned argument. Messier settings such as Twitter/X quote chains, Discord, and multilingual threads are untested, and are probably harder.
-- **Multiple choice overstates understanding.** Four options let a model use elimination; the best setting *is* option elimination. A free-form "summarize the camps" task would be a stricter test and closer to real use.
-- **The human baseline is not directly comparable.** 72.4% comes from five readers on a separate, shorter set, so the human–model gap is suggestive, not a matched comparison.
-- **Serialization is held fixed.** Every model gets the same flat, parent-id format. The paper does not test richer encodings (indented trees, explicitly quoting the parent, tree-aware positional schemes). Some of the C3–C6 gap may come from the format rather than the model.
-- **Snapshot risk.** Threads are public and models change quickly. Contamination and fast-improving frontier models could make the 2026 numbers look dated. The oracle-ladder *method* is the part most likely to stay useful.
-- **Open question.** The labels are the bottleneck. Can a model produce its own C1/C2 labels for every comment (where it is already more accurate) and then aggregate them, closing most of the 63→81 gap without a human?
+While we think this paper makes a strong case, there are a few limitations we want to point out.
+
+- **Narrow sources.** All 94 threads come from three English-language, text-only platforms, and two of them (CMV and Stack Exchange) have strong norms of reasoned argument. Messier settings such as Twitter/X quote chains, Discord servers and multilingual threads are untested, and we would expect them to be even harder.
+- **Multiple choice overstates understanding.** Four options allow a model to rely on elimination, and in fact the best-performing setting *is* option elimination. A free-form task, such as "summarize the camps in this thread," would be a stricter test and much closer to how these models are actually used.
+- **The human baseline is not directly comparable.** The 72.4% comes from five readers on a separate, shorter set, so the gap between humans and models is suggestive rather than a matched comparison.
+- **Serialization is held fixed.** Every model receives the same flat, parent-id format, and the paper does not test richer encodings like indented trees, quoting the parent directly, or tree-aware positional schemes. Some of the C3–C6 gap may come from the format rather than the model itself.
+- **Snapshot risk.** The threads are public and models are improving quickly, so contamination and newer frontier models could make the 2026 numbers look dated. We think the oracle-ladder *method* is the part of this paper most likely to stay useful.
+- **Open question.** Since labeling is the bottleneck, could a model produce its own C1/C2 labels for every comment (where it is already more accurate) and then aggregate them? If so, it could close most of the 63→81 gap without needing a human at all.
 
 ## 4. Interactive demo: Thread Detective
 
@@ -213,9 +208,9 @@ python3 demo/reference/thread_tools.py
 
 > **Telling Claude Opus 4.7 *how to judge* each reply raised its accuracy from 63% to 81%, but telling it *where to look* only raised it to 67%. Design a system that gets most of that 81% without a human labeling anything. Where would your design still fail, and what in the demo's "Judge it" round (the joke #10 or the rhetorical question #7) would break it?**
 
-To answer it you have to put together three things from the talk: C1/C2 are easier than C3–C6, labeling is the bottleneck, and sarcasm and rhetorical questions flip surface stance. One way to answer it: label each comment locally with its parent attached (C2-style), then aggregate. The design still fails where a comment's meaning depends on context *outside* its parent, such as a joke that only lands given earlier branches or a user whose stance drifts across the thread (C5).
+Answering this requires putting together three ideas from our talk: C1/C2 are easier than C3–C6, labeling is the real bottleneck, and sarcasm and rhetorical questions can flip a comment's surface stance. One possible approach is to label each comment locally with its parent attached (C2-style) and then aggregate those labels. However, that design still fails where a comment's meaning depends on context *outside* its parent, such as a joke that only lands given earlier branches or a user whose stance drifts across the thread (C5).
 
-Our slides also have three warm-up questions we'll use to lead into it: (1) Why is a conversation tree more useful than a flat list? (2) Why isn't keyword search enough? (3) Why do models struggle even when given the right comments?
+Our slides also include three warm-up questions that we use to lead into the main one: (1) Why is a conversation tree more useful than a flat list? (2) Why isn't keyword search enough? (3) Why do models struggle even when given the right comments?
 
 ## References
 
